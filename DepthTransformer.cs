@@ -43,7 +43,7 @@ namespace orthoplane
                     {
                         continue;
                     }
-                    double z = 255 - depthMap.GetPixel(u, v).R / 2;//чем ярче тем ближе (для инвертированной карты глубины)
+                    double z = (255 - depthMap.GetPixel(u, v).R) * 2 + 255;//чем ярче тем ближе (для инвертированной карты глубины)
                     double x = (u - centerX) * z / camera.FocalLength;
                     double y = (v - centerY) * z / camera.FocalLength;
                     Vector3d pointCamera = new Vector3d(x, y, z); // координаты точки в системе координат камеры

@@ -274,8 +274,8 @@ namespace orthoplane
                 g.Clear(Color.Black);
             foreach (var point in heightMap)
             {
-                point.X += outputWidth / 2;// помещаем в центр изображения
-                point.Y += outputHeight / 2;// помещаем в центр изображения
+                point.X += (- (right - left) + outputWidth) / 2 - left;// помещаем в центр изображения
+                point.Y += (- (top - bottom) + outputHeight) / 2 - bottom;// помещаем в центр изображения
                 point.Y = outputHeight - point.Y;//т.к. ось y смотрит вниз
                 int zColor = (int)point.Z;
                 //закрашиваем если не вылезли за границы

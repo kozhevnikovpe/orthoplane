@@ -261,6 +261,11 @@ namespace orthoplane
                 if (point.Z > max)
                     max = point.Z;
             }
+            double sizeX = right - left;
+            double sizeY = top - bottom;
+            double scaleX = sizeX / outputWidth;
+            double scaleY = sizeY / outputHeight;
+            double scale = Math.Max(scaleX, scaleY) + 0.05;
             max += 5;//немного отступить от крайних значений белого и черного для лучшей картинки   
             min -= 5;
             foreach (var point in heightMap)
@@ -274,12 +279,12 @@ namespace orthoplane
                 g.Clear(Color.Black);
             foreach (var point in heightMap)
             {
-                point.X += (- (right - left) + outputWidth) / 2 - left;// помещаем в центр изображения
-                point.Y += (- (top - bottom) + outputHeight) / 2 - bottom;// помещаем в центр изображения
+                point.X = (point.X - left - sizeX / 2) / scale + outputWidth / 2;// помещаем в центр изображения
+                point.Y = (point.Y - bottom - sizeY / 2) / scale + outputHeight / 2;// помещаем в центр изображения
                 point.Y = outputHeight - point.Y;//т.к. ось y смотрит вниз
                 int zColor = (int)point.Z;
                 //закрашиваем если не вылезли за границы
-                if (zColor > 0 && zColor <= 255 && point.X >= 0 && point.X < outputWidth && point.Y >= 0 && point.Y < outputHeight)
+                //if (zColor > 0 && zColor <= 255 && point.X >= 0 && point.X < outputWidth && point.Y >= 0 && point.Y < outputHeight)
                 {
                     Color color = Color.FromArgb(zColor, zColor, zColor);
                     //закрашиваем пиксель если он ярче (выше) предыдущего

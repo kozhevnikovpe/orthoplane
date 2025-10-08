@@ -27,7 +27,8 @@ namespace orthoplane
     partial class MainForm
     {
 
-        private Bitmap originalDepthMap;
+        private Bitmap[] originalDepthMaps = new Bitmap[4];
+        private bool hasDephMap = false;
         private Bitmap resultHeightMap;
      
         /// <summary>
@@ -75,15 +76,20 @@ namespace orthoplane
             this.Text = "Depth to Height Map Converter";
             this.Size = new Size(1200, 800);
 
-            // Кнопка загрузки
-            var btnLoad = new Button
+            // Кнопки загрузки
+            string[] titles = ["спереди", "справа", "сзади", "слева"];
+            for (int i = 0; i < 4; i++)
             {
-                Text = "Загрузьте карту глубины",
-                Location = new Point(20, 20),
-                Size = new Size(150, 40)
-            };
-            btnLoad.Click += BtnLoad_Click;
-            this.Controls.Add(btnLoad);
+                var btnLoad = new Button
+                {
+                    Text = "Карта глубины " + titles[i],
+                    Location = new Point(20, 20 + 45 * i),
+                    Size = new Size(150, 40)
+                };
+                btnLoad.Click += BtnLoad_Click;
+                btnLoad.Tag = i;
+                this.Controls.Add(btnLoad);
+            }
 
             // Кнопка преобразования
             var btnConvert = new Button
@@ -108,25 +114,51 @@ namespace orthoplane
             this.Controls.Add(btnSave);
 
             // Параметры камеры
-            AddLabel("Высота камеры по оси Z:", 20, 80);
-            var numHeight = AddNumericUpDown(1.0m, 0.1m, 10.0m, 250, 80);
+            AddLabel("Высота камеры по оси Z:", 180, 80);
+            var numHeight = AddNumericUpDown(1.0m, 0.1m, 10.0m, 400, 80);
 
-            AddLabel("Угол отклонения камеры от оси Z:", 20, 120);
-            var numTilt = AddNumericUpDown(-135m, -180m, 180m, 250, 120);
+            AddLabel("Угол отклонения камеры от оси Z:", 180, 120);
+            var numTilt = AddNumericUpDown(-135m, -180m, 180m, 400, 120);
             numTilt.Increment = 5;
 
-            AddLabel("Фокусное расстояние камеры (мм):", 20, 160);
-            var numFocal = AddNumericUpDown(2.8m, 1.0m, 10.0m, 250, 160);
+            AddLabel("Фокусное расстояние камеры (мм):", 180, 160);
+            var numFocal = AddNumericUpDown(2.8m, 1.0m, 10.0m, 400, 160);
 
+            var picOriginals = new PictureBox[4];
+            Size size = new Size(150, 150);
             // PictureBox для исходного изображения
-            var picOriginal = new PictureBox
+            picOriginals[0] = new PictureBox
             {
-                Location = new Point(20, 220),
-                Size = new Size(500, 500),
+                Location = new Point(170, 220),
+                Size = size,
                 BorderStyle = BorderStyle.FixedSingle,
                 SizeMode = PictureBoxSizeMode.Zoom
             };
-            this.Controls.Add(picOriginal);
+            this.Controls.Add(picOriginals[0]);
+            picOriginals[1] = new PictureBox
+            {
+                Location = new Point(320, 370),
+                Size = size,
+                BorderStyle = BorderStyle.FixedSingle,
+                SizeMode = PictureBoxSizeMode.Zoom
+            };
+            this.Controls.Add(picOriginals[1]);
+            picOriginals[2] = new PictureBox
+            {
+                Location = new Point(170, 520),
+                Size = size,
+                BorderStyle = BorderStyle.FixedSingle,
+                SizeMode = PictureBoxSizeMode.Zoom
+            };
+            this.Controls.Add(picOriginals[2]);
+            picOriginals[3] = new PictureBox
+            {
+                Location = new Point(20, 370),
+                Size = size,
+                BorderStyle = BorderStyle.FixedSingle,
+                SizeMode = PictureBoxSizeMode.Zoom
+            };
+            this.Controls.Add(picOriginals[3]);
 
             // PictureBox для результата
             var picResult = new PictureBox
@@ -139,10 +171,10 @@ namespace orthoplane
             this.Controls.Add(picResult);
 
             // Сохраняем ссылки на элементы управления
-            this.Controls.Add(btnLoad);
+            //this.Controls.Add(btnLoad);
             this.Controls.Add(btnConvert);
             this.Controls.Add(btnSave);
-            this.Tag = new { btnConvert, btnSave, picOriginal, picResult, numHeight, numTilt, numFocal };
+            this.Tag = new { btnConvert, btnSave, picOriginals, picResult, numHeight, numTilt, numFocal };
         }
 
         private void NumTilt_Click(object sender, EventArgs e)
@@ -184,11 +216,13 @@ namespace orthoplane
                 openFileDialog.Filter = "Image Files|*.png";
                 if (openFileDialog.ShowDialog() == DialogResult.OK)
                 {
-                    originalDepthMap = new Bitmap(openFileDialog.FileName);
+                    int index = (int)(sender as Button).Tag;
+                    originalDepthMaps[index] = new Bitmap(openFileDialog.FileName);
                     var controls = (dynamic)this.Tag;
-                    controls.picOriginal.Image = originalDepthMap;
+                    controls.picOriginals[index].Image = originalDepthMaps[index];
                     controls.btnConvert.Enabled = true;
                     controls.btnSave.Enabled = false;
+                    hasDephMap = true;
                 }
             }
         }
@@ -216,8 +250,12 @@ namespace orthoplane
 
         private void RunHeightMap()
         {
-            if (originalDepthMap == null)
+            if (!hasDephMap)
                 return;
+
+            int outputWidth = 1000;
+            int outputHeight = 1000;
+            List<Vector3d> heightMap = new List<Vector3d>();
             var controls = (dynamic)this.Tag;
 
             // Получаем параметры из элементов управления
@@ -225,22 +263,25 @@ namespace orthoplane
             float cameraTilt = (float)controls.numTilt.Value;//угол наклона камеры
             float focalLength = (float)controls.numFocal.Value; //фокусное расстояние, мм
             float sensorWidth = 6.0f; //ширина сенсора камеры, мм
-            float pixelDensity = originalDepthMap.Width / sensorWidth;//плотность пикселей на мм, px/мм
-            float focalLengthPx = focalLength * pixelDensity;//фокусное расстояние, px
 
-            int outputWidth = 1000;
-            int outputHeight = 1000;
+            for (int i=0; i<4; i++)
+            {
+                if (originalDepthMaps[i] == null)
+                {
+                    continue;
+                }
+                float pixelDensity = originalDepthMaps[i].Width / sensorWidth;//плотность пикселей на мм, px/мм
+                float focalLengthPx = focalLength * pixelDensity;//фокусное расстояние, px
+                var camera = new Camera(new Vector3d(0, cameraHeight, 0), i * 90, 0, cameraTilt, focalLengthPx);
+                // Преобразование карты глубин в облако точек
+                List<Vector3d> voxelMap = DepthTransformer.ConvertDepthToVoxelMap(
+                    originalDepthMaps[i],
+                    camera);
+                heightMap.AddRange(voxelMap);
+            }
+            //Camera camera = new Camera(new Vector3d(0, cameraHeight, 0), 90, 0, cameraTilt, focalLengthPx);
 
-            Camera camera = new Camera(new Vector3d(0, cameraHeight, 0), 0, 0, cameraTilt, focalLengthPx);
-
-            // Преобразование карты глубин в облако точек
-            List<Vector3d> voxelMap = DepthTransformer.ConvertDepthToVoxelMap(
-                originalDepthMap,
-                camera);
-
-            List<Vector3d> heightMap = voxelMap;
-
-            ExportToXYZ(voxelMap, "d:\\xyz.xyz");
+            //ExportToXYZ(voxelMap, "d:\\xyz.xyz");
             //Bitmap heightMapBitmap = HeightMapGenerator.CreateHeightMapWithInterpolation(heightMap, 1000, 1000);
             //heightMapBitmap.Save("d:\\heightmap.png", System.Drawing.Imaging.ImageFormat.Png);
 
@@ -286,7 +327,7 @@ namespace orthoplane
                 //закрашиваем если не вылезли за границы
                 //if (zColor > 0 && zColor <= 255 && point.X >= 0 && point.X < outputWidth && point.Y >= 0 && point.Y < outputHeight)
                 {
-                    Color color = Color.FromArgb(zColor, zColor, zColor);
+                    Color color = ElevationColorMap.GetElevationColorAsColor(zColor);
                     //закрашиваем пиксель если он ярче (выше) предыдущего
                     if (resultHeightMap.GetPixel((int)point.X, (int)point.Y).R < color.R)
                     {

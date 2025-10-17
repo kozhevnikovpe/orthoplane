@@ -16,12 +16,6 @@ namespace orthoplane
     На основании данных карт глубин, положения и ориентации робота
     построить карту высот (в формате ортоплана - вид сверху) 
     окружения робота размером 2х2 м в формате 1000х1000 пикселей.
-
-    платформу считать точечной?
-    угол обзора камер произвольный?
-    искажение камер не учитывать?
-    высота платформы?
-    откуда брать данные (карту глубин)
     */
 
     partial class MainForm
@@ -272,7 +266,7 @@ namespace orthoplane
                 }
                 float pixelDensity = originalDepthMaps[i].Width / sensorWidth;//плотность пикселей на мм, px/мм
                 float focalLengthPx = focalLength * pixelDensity;//фокусное расстояние, px
-                var camera = new Camera(new Vector3d(0, cameraHeight, 0), i * 90, 0, cameraTilt, focalLengthPx);
+                var camera = new Camera(new Vector3d(0, cameraHeight, 0), i * -90, 0, cameraTilt, focalLengthPx);
                 // Преобразование карты глубин в облако точек
                 List<Vector3d> voxelMap = DepthTransformer.ConvertDepthToVoxelMap(
                     originalDepthMaps[i],
